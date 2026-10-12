@@ -47,9 +47,15 @@ runs are dated in `outputs/`.
       to the average of both sources, not biased toward either one), 0.5%
       tolerance. Coverage gaps (a ticker/date in only one source) are
       tracked separately from actual discrepancies — conflating the two
-      would understate what was really checked. Live run 2026-09-07:
-      192,037 ticker-date pairs across 101 tickers
-      (`outputs/reconciliation_report_2026-09-07.txt`).
+      would understate what was really checked. Live runs, both in `outputs/`:
+      - 2026-09-07: 192,037 ticker-date pairs across 101 tickers.
+      - 2026-09-08 (34-ticker Tiingo sample): 63,575 pairs compared,
+        1,262 flagged (1.99%), concentrated in 3 of 34 tickers. T and IFF
+        account for 1,261 of them; each flagged window ends just before a
+        large corporate action (see the report's investigation notes).
+        This run is the reference that
+        [databricks-lakehouse-lab](https://github.com/narasimhamungi/databricks-lakehouse-lab)
+        reproduces on Databricks: same compared, flagged and coverage-gap counts.
 - [x] Gold dimensional model (Postgres) — see "Gold layer" below
 - [x] Airflow orchestration — see "Orchestration (Airflow)" below
 - [x] CI (GitHub Actions) — see "CI" below
@@ -75,18 +81,18 @@ no-registration free source. Running this against live data surfaced that
 Stooq's CSV download has required an API key since March 2026 (confirmed
 via a [pandas-datareader GitHub issue](https://github.com/pydata/pandas-datareader/issues/1012)),
 and separate reports suggest its historical server has become unreliable
-even with a key. Tiingo fills the same role — confirmed free tier by
-several independent sources, not personally verified end-to-end, so flag
-it if signup ever asks for a card. Free-tier limit: 500 unique symbols/
-month, which the initial ~500-ticker backfill uses almost entirely in one
-run; daily updates on the same universe afterward don't count against it.
+even with a key. Tiingo fills the same role on its free tier (signup and
+an API token). Its limits (500 unique symbols a month, 50 requests an hour)
+rule out a full-universe pull, so Tiingo runs on a sector-stratified sample;
+see "Running the full universe" below.
 
 **Reconciliation note, confirmed against live AAPL data:** yfinance's raw
 OHLC (`auto_adjust=False`) is not split-adjusted; Tiingo's raw OHLC is
 split-adjusted by default. Only `adj_close` is comparable across the two
 sources — raw `close`-to-`close` will show AAPL off by ~4x post-2020-split
 and flag as a false reconciliation failure. `adj_close` agreed to ~0.002%
-on the one data point checked so far, which is the expected result.
+on the first AAPL spot check; the reconciliation runs above extend the
+comparison to every overlapping ticker-date.
 
 **On yfinance:** there is no official Yahoo Finance API — `yfinance` wraps
 undocumented internal endpoints that Yahoo can change or rate-limit without
@@ -108,8 +114,7 @@ parsing the HTML — confirmed against live data.
 
 This project reads API keys from environment variables, but rather than
 re-setting them in every new terminal (`$env:` only lasts for the session
-that set it — the actual cause of the repeated Tiingo/FRED "why did my key
-disappear" issues earlier), create a **`.env` file** in the project root:
+that set it), create a **`.env` file** in the project root:
 
 ```
 MDL_TIINGO_API_KEY=your_real_tiingo_token
@@ -118,14 +123,8 @@ MDL_FRED_API_KEY=your_real_fred_key
 
 This file is already covered by `.gitignore` — it never gets committed,
 never leaves your machine, and is loaded automatically by every command in
-this project from now on. **Put your real tokens directly into that local
-file, not into chat** — pasting a real credential into a conversation
-doesn't help fix anything here (nothing here can set an environment
-variable on your machine remotely) and only exposes it unnecessarily.
-
-If you've pasted a real token into this chat before, it's low-stakes (a
-free-tier data API key, not a financial credential) but cheap to rotate on
-the provider's dashboard if you'd rather not have it floating around.
+this project. Keep real tokens in that file only, never in code, issues or
+logs.
 
 ## Gold layer (Postgres)
 
@@ -156,9 +155,10 @@ build_dim_date(date(2019, 1, 1), date(2026, 12, 31), trading_days)
 ```
 
 **dim_security** is a real SCD-2 — see `src/model/dim_security.py`'s
-docstring. With only one constituents snapshot ingested so far, every row
-will show `effective_to = NULL`; that's correct, history populates as more
-snapshots get ingested over time, not from a single run.
+docstring. Built from a single constituents snapshot, every row shows
+`effective_to = NULL`; history appears as later dated snapshots are loaded.
+databricks-lakehouse-lab runs the same SCD-2 design over a second snapshot
+(2026-10-07): 6 new, 6 closed and 497 unchanged rows.
 
 Running the gold-layer tests locally requires a **separate test database**,
 created once — deliberately not your real `marketdata_lakehouse` database,
@@ -212,9 +212,8 @@ Both Postgres and Airflow start. Airflow's first boot installs this
 project's own dependencies into the container, then runs `airflow
 standalone` — expect a couple of minutes before the UI is reachable.
 
-**Find the admin login** (auto-generated on first run — note this changes
-after the LocalExecutor switch below, since it's tied to a fresh metadata
-database; your first password won't work anymore):
+**Find the admin login** (generated on first run; it changes whenever the
+Airflow metadata database is recreated):
 ```powershell
 docker compose logs airflow | Select-String password
 ```
@@ -224,13 +223,10 @@ appears paused by default; toggle it on, or trigger a manual run directly
 from the UI to test it without waiting for the schedule (weekdays,
 22:00 UTC, after US market close).
 
-**Validate the DAG structure without a running Airflow instance** (what I
-used to verify the file before handing it over — real `DagBag` loading,
-not a guess):
-```powershell
-pip install apache-airflow
-python -m pytest tests/test_dag_structure.py -v
-```
+**Validate the DAG structure without a running Airflow instance:**
+`tests/test_dag_structure.py` loads the DAG through Airflow's real `DagBag`.
+It needs the pinned Airflow install shown under Tests below (an unpinned
+`pip install apache-airflow` conflicts with this project's pandas version).
 These tests are skipped automatically (`pytest.importorskip`) in your
 normal `pytest tests/` runs, since apache-airflow isn't in the main
 `requirements.txt` — it's only needed inside the Airflow container, not
@@ -330,9 +326,6 @@ python -m src.reconcile.price_reconciliation 2026-09-07
 Great Expectations prints its own metric-calculation progress bars to
 stderr during this — harmless, redirect with `2>$null` if they're
 distracting.
-
-Paste the terminal output back and we'll debug from there against real data,
-same as Bridgework and Trellis.
 
 ## Tests
 
