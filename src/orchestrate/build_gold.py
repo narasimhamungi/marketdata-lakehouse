@@ -48,8 +48,8 @@ def build_gold(ingest_date: date | None = None, conn=None) -> None:
         apply_schema(conn)
 
         # Fail loud, before writing anything, if the day's data isn't
-        # actually there — the alternative (proceeding anyway) previously
-        # let dim_date silently build with every date marked
+        # actually there — proceeding anyway would let dim_date silently
+        # build with every date marked
         # is_trading_day=False, since an empty silver frame produces an
         # empty trading-days set with no error at all. A bad row count
         # here is a much better failure mode than bad data sitting quietly

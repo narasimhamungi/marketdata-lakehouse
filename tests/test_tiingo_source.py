@@ -96,10 +96,10 @@ def test_download_one_raises_without_api_key(monkeypatch):
 
 def test_download_one_raises_on_malformed_token(monkeypatch):
     """
-    Regression test for the exact real-world failure: placeholder text
+    Regression test for a real-world failure: placeholder text
     ("your_token_here") left concatenated with the real token when setting
-    the environment variable, producing an invalid combined string that
-    previously wasn't caught until Tiingo returned a bare 403.
+    the environment variable produces an invalid combined string, which
+    must be caught locally rather than surfacing as a bare 403 from Tiingo.
     """
     monkeypatch.setattr(
         "src.ingest.tiingo_source.TIINGO_API_KEY",
@@ -323,8 +323,7 @@ def test_throttle_waits_once_the_safe_hourly_limit_is_reached():
     assert sleep_calls == []  # limit reached exactly, not yet exceeded
 
     # One more call should now trigger a wait rather than proceeding
-    # immediately and risking a 429 — this is the exact scenario that
-    # previously ran unthrottled against live data.
+    # immediately and risking a 429.
     t._throttle(now_fn=now_fn, sleep_fn=sleep_fn)
 
     assert len(sleep_calls) == 1

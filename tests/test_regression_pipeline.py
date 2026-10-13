@@ -1,8 +1,7 @@
 """
 End-to-end regression test using a small, FIXED snapshot of real data —
-not live-pulled, not synthetic round numbers, but the actual values this
-project validated against live yfinance/Tiingo earlier (AAPL, 2019-01-02
-and 2019-01-03).
+not live-pulled, not synthetic round numbers, but actual values pulled
+from live yfinance/Tiingo (AAPL, 2019-01-02 and 2019-01-03).
 
 This exists because pure unit tests, which mostly use small round made-up
 numbers (100.0, 50.5), can't catch every regression: a subtle bug in the
@@ -28,7 +27,7 @@ from src.transform.silver_prices import build_silver_prices
 
 INGEST_DATE = date(2026, 9, 7)  # arbitrary fixed partition date for this fixture
 
-# Real values confirmed against live yfinance earlier in this project.
+# Real values from live yfinance.
 _YFINANCE_ROWS = pd.DataFrame(
     {
         "date": pd.to_datetime(["2019-01-02", "2019-01-03"]),
@@ -42,7 +41,7 @@ _YFINANCE_ROWS = pd.DataFrame(
     }
 )
 
-# Real values confirmed against live Tiingo earlier in this project.
+# Real values from live Tiingo.
 # Deliberately no adj_open/adj_high/adj_low/adj_volume — this fixture also
 # exercises silver's derivation fallback for Tiingo bronze pulled before
 # that schema existed, a real historical case this project actually hit.

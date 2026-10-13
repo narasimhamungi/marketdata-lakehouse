@@ -29,12 +29,8 @@ uniques, so this is a one-time constraint at backfill, not an ongoing one.
 
 The 50/hour limit is the actually binding one for a full backfill, not the
 monthly quota: 503 tickers ÷ 50/hour is over 10 hours for one sitting.
-Confirmed the hard way — an early full-universe run had no rate limiting
-and blew straight through the hourly cap (visible as a negative "Hourly
-Requests" count on Tiingo's own usage dashboard) before it was manually
-stopped. Two responses to that, both in this file: a throttle below that
-makes exceeding the limit physically impossible regardless of how many
-tickers are requested, and a design decision (see
+Two responses: a throttle below that makes exceeding the limit impossible
+however many tickers are requested, and a design decision (see
 src/orchestrate/run_full_universe.py) to sample a sector-stratified subset
 for Tiingo rather than force the full universe through a 10+ hour pull.
 """
@@ -67,11 +63,11 @@ _request_timestamps: deque[float] = deque()
 
 # _request_timestamps is in-memory only — it resets to empty every time this
 # process restarts, but Tiingo's own server-side hourly counter does not
-# reset just because our script restarted. A restarted run (after a crash,
-# Ctrl+C, or simply re-running the command) previously looked "safe" to the
-# throttle while the account could already be close to the real cap from
-# the prior process's requests, risking a genuine 429 rather than our own
-# defensive wait. This file persists the rolling window to disk so a new
+# reset just because our script restarted. Without persistence, a restarted
+# run (after a crash, Ctrl+C, or re-running the command) would look "safe"
+# to the throttle while the account could already be close to the real cap
+# from the prior process's requests, risking a genuine 429 rather than our
+# own defensive wait. This file persists the rolling window to disk so a new
 # process picks up where the last one left off.
 _RATE_LIMIT_STATE_FILENAME = "_rate_limit_state.json"
 
@@ -130,10 +126,10 @@ def _throttle(now_fn=time.monotonic, sleep_fn=time.sleep) -> None:
 # Tiingo tokens are 40 lowercase hex characters. This is an observed
 # pattern, not documented API contract, so it's a soft check with a helpful
 # message rather than something to trust blindly — but it exists
-# specifically because a copy-paste mistake (leftover placeholder text
-# concatenated with the real token) previously reached Tiingo as a 403 with
-# no useful diagnostic. Catching the malformed shape locally is strictly
-# better than a round trip for an error that was always going to happen.
+# because a copy-paste mistake (leftover placeholder text concatenated with
+# the real token) otherwise reaches Tiingo as a 403 with no useful
+# diagnostic. Catching the malformed shape locally is strictly better than
+# a round trip for an error that was always going to happen.
 _TOKEN_PATTERN = re.compile(r"^[a-f0-9]{40}$")
 
 
@@ -186,7 +182,7 @@ def _download_one(ticker: str, start: date, end: date) -> pd.DataFrame:
         # Tiingo uses 404 for "no such ticker", not an empty 200 — this is
         # deterministic (retrying will never change the answer), which is
         # exactly what excluding ValueError from the retry policy above is
-        # for: this now actually stops on the first attempt instead of
+        # for: this stops on the first attempt instead of
         # burning 5 throttle slots retrying an error that was always going
         # to happen again.
         raise ValueError(f"Tiingo has no data for ticker {ticker} (404 — check symbol validity)")

@@ -54,7 +54,6 @@ Scope note: 34 of 42 successfully-fetched Tiingo tickers had matching
 yfinance silver data to compare against; the other 8 (BX, CASY, DE, DECK,
 DVN, ED, FOX, FOXA) had no rows in the 2026-09-08 yfinance silver layer
 (370 tickers at that point) — a full-universe-backfill-in-progress gap, not
-a reconciliation bug. (Ticker list corrected 2026-10-12, recomputed from the
-2026-09-08 silver files; the first version of this note named the wrong set.) CBOE, COHR, CSGP still fail on Tiingo entirely
-(consistent 404-type failure across two separate days) — not yet
-investigated.
+a reconciliation bug (ticker list recomputed from the 2026-09-08 silver
+files). CBOE, COHR, CSGP fail on Tiingo entirely (consistent 404-type
+failure across two separate days); not investigated further.

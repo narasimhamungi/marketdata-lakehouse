@@ -19,11 +19,9 @@ disclosed holdings are, definitionally, the S&P 500 constituent list as of
 the filing's reporting date. Quarterly, ~60-day reporting lag — a
 reconciliation check, not a live source.
 
-Caution, matching this project's standing practice for anything not
-personally verified end-to-end: the submission-lookup and document-fetch
-path against live data has NOT been run in the environment this was
-written in (no network access to sec.gov in that sandbox). The XML
-parsing logic *is* tested, against a fixture built directly from real
+Verification status: the submission-lookup and document-fetch path has
+NOT been run end to end against live sec.gov. The XML parsing logic *is*
+tested, against a fixture built directly from real
 N-PORT filings inspected on sec.gov (see tests/test_nport_source.py) —
 but that is not the same as an end-to-end live run. Run this once
 manually against live data and confirm the shape of what comes back

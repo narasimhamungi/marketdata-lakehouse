@@ -200,9 +200,9 @@ function already in `src/` and already tested — the DAG's only job is
 correct wiring, not new logic.
 
 Uses Airflow's own `data_interval_start` for every date argument, never
-`date.today()` — deliberately, after `date.today()` inside pipeline code
-caused a real midnight-boundary bug earlier in this project. This is
-exactly the class of bug Airflow's scheduling model exists to prevent.
+`date.today()`: a run that crosses midnight would otherwise read and write
+partitions for two different dates. Airflow's scheduling model exists to
+prevent exactly this class of bug.
 
 **Start it:**
 ```powershell
@@ -244,13 +244,12 @@ python -m src.orchestrate.run_full_universe
 yfinance and OpenFIGI run against the **full universe** — both proved
 capable of that at full scale against live data. Tiingo does **not**: its
 free tier caps at 50 requests/hour, so a full 503-ticker pull takes over
-10 hours in one sitting — confirmed the hard way when an early run had no
-rate limiting and blew straight through the hourly cap. Tiingo instead
+10 hours in one sitting. Tiingo instead
 gets a **sector-stratified sample** (45 tickers by default, spread across
 every GICS sector so reconciliation still has something representative to
-check), and the Tiingo ingest module itself now throttles to stay under
-the hourly limit regardless of how many tickers are requested — defense
-in depth, not just a smaller ask.
+check), and the Tiingo ingest module throttles to stay under the hourly
+limit however many tickers are requested, persisting its request window so
+a restarted run cannot exceed the cap either.
 
 Options:
 ```powershell
@@ -270,8 +269,9 @@ python -m src.orchestrate.run_full_universe 2026-09-07
 The unit tests mock every network call. Live ingestion needs normal internet
 access to Yahoo, Tiingo, Wikipedia, FRED and OpenFIGI:
 
-```bash
-python -m venv .venv && source .venv/bin/activate   # or your usual environment
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
 # Pull current S&P 500 constituents
@@ -288,23 +288,20 @@ tickers = pd.read_parquet('data/bronze/constituents').ticker.tolist()
 ingest_yfinance_batch(tickers)
 "
 
-# Pull the same tickers from Tiingo — requires a free API token first:
-#   1. Sign up at https://api.tiingo.com
-#   2. Set the environment variable: setx MDL_TIINGO_API_KEY "your_token_here"
-#      (then open a new terminal so it takes effect)
+# Pull the same tickers from Tiingo (MDL_TIINGO_API_KEY in .env, see
+# "API keys"; free token at https://api.tiingo.com):
 python -m src.ingest.tiingo_source AAPL MSFT AMZN
 
-# Pull macro/risk-free rate series from FRED — needs a free API key first:
-#   1. Get one at https://fred.stlouisfed.org/docs/api/api_key.html
-#   2. $env:MDL_FRED_API_KEY = "your_key" (verify with echo before running)
+# Pull macro/risk-free rate series from FRED (MDL_FRED_API_KEY in .env;
+# free key at https://fred.stlouisfed.org/docs/api/api_key.html):
 python -m src.ingest.fred_source
 
 # Map tickers to FIGIs — no key needed at this scale, but OpenFIGI's docs
 # are at https://www.openfigi.com/api if you want one anyway
 python -m src.ingest.openfigi_source AAPL MSFT AMZN
 
-# Run the quality suite against today's bronze data (whatever you've
-# ingested so far — it only checks sources that have data for the date):
+# Run the quality suite against today's bronze data (it checks only the
+# sources that have data for the date):
 python -m src.quality.bronze_checks
 # Or a specific date:
 python -m src.quality.bronze_checks 2026-09-07
@@ -356,17 +353,15 @@ python -m pytest tests/test_dag_structure.py -v
 ```
 
 **Regression tests** (`tests/test_regression_pipeline.py`) use a small,
-fixed snapshot of *real* data — the actual AAPL values this project
-validated against live yfinance and Tiingo earlier, not synthetic round
-numbers — with expected outputs computed independently rather than
+fixed snapshot of *real* data — AAPL values pulled from live yfinance and
+Tiingo, not synthetic round numbers — with expected outputs computed independently rather than
 re-derived from the code's own formulas (which would make the test
 tautological). This catches a class of bug pure unit tests can't: a subtle
 error in the adjustment-factor math or reconciliation calculation could
 still pass every small-number unit test while producing a wrong answer on
 real-precision data.
 
-Many bug-specific regression tests are scattered through the suite —
-found running against live data, not hypothesized in advance: a Wikipedia
+Regression tests also cover failure modes observed in live data: a Wikipedia
 403 (bad User-Agent), a silently-dropped ticker inside an otherwise-
 successful yfinance batch (yfinance's own SQLite cache locking under
 concurrency), a stale/malformed Tiingo token, a Tiingo hourly rate-limit

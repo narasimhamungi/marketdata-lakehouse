@@ -1,13 +1,11 @@
 """
 Cross-source price reconciliation: yfinance silver vs Tiingo silver.
 
-Compares only adj_close, deliberately: earlier live-data testing showed
-yfinance's raw OHLC (auto_adjust=False) is not split-adjusted while
+Compares only adj_close, deliberately: live data shows yfinance's raw OHLC (auto_adjust=False) is not split-adjusted while
 Tiingo's raw OHLC is — comparing raw close-to-close would flag every
 post-split row as a false discrepancy. adj_close is genuinely comparable
 across both sources (both are fully split+dividend adjusted), which is
-also why it's the one field that agreed to ~0.002% in the first live spot
-check, back when this pipeline only had three tickers.
+also why it agreed to ~0.002% in the first AAPL spot check.
 
 Discrepancy is measured symmetrically — relative to the *average* of the
 two sources' adj_close, not relative to either one specifically. Neither

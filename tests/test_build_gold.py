@@ -15,10 +15,10 @@ from src.orchestrate import build_gold as bg
 
 def test_build_gold_raises_clearly_when_silver_missing_rather_than_building_bad_dim_date(monkeypatch):
     """
-    Regression test: an empty yfinance silver frame previously let dim_date
-    build successfully with every date silently marked is_trading_day=False
-    — no crash, no warning that would be noticed, just wrong data sitting
-    in the database. This must fail loudly instead, before writing anything.
+    Regression test: an empty yfinance silver frame would otherwise let
+    dim_date build successfully with every date silently marked
+    is_trading_day=False — no crash, no warning, just wrong data sitting in
+    the database. This must fail loudly instead, before writing anything.
     """
     monkeypatch.setattr(bg, "apply_schema", lambda conn: None)
     monkeypatch.setattr(bg, "build_silver_prices", lambda source, d: pd.DataFrame())  # empty, as if wrong date

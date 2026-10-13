@@ -9,8 +9,8 @@ day. This is deliberately sparse, not a dense fact table like
 fact_price_daily — a corporate action is a rare event, not a daily
 measurement.
 
-Source is fixed at "yfinance" for now since that's the only source this
-pipeline captures actions from (Tiingo's raw response has divCash/
+Source is fixed at "yfinance", the only source this pipeline captures
+actions from (Tiingo's raw response has divCash/
 splitFactor fields per the module docstring, but they're not currently
 ingested — a natural extension if a second source for this fact is ever
 wanted).

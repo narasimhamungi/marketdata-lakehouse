@@ -17,10 +17,9 @@ from dotenv import load_dotenv
 # API tokens survive across terminal sessions without re-setting $env:
 # every time. override=True is deliberate: without it, python-dotenv
 # skips a variable that's already set elsewhere in the environment (e.g.
-# a leftover `setx` value from before this file existed), which defeats
-# the entire point of having one authoritative place for these — .env
-# should always win. .env is git-ignored; it never leaves your machine
-# and is never something to paste into chat. See README "API keys".
+# a leftover `setx` value), which defeats the point of having one
+# authoritative place for these — .env should always win. .env is
+# git-ignored and never committed. See README "API keys".
 load_dotenv(override=True)
 
 # --- Root layout -------------------------------------------------------

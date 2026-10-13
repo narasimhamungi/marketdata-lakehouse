@@ -70,8 +70,7 @@ def stratified_sample(constituents: pd.DataFrame, n: int, sector_col: str = "gic
     — round-robins through sectors so a small sample still gives
     reconciliation something representative to check, not an accidental
     cluster from one part of the sector list. Deterministic (seeded) so
-    the same sample is reproducible run to run, which matters for a
-    portfolio demo you might want to walk through in an interview.
+    the same sample is reproducible run to run.
     """
     if n >= len(constituents):
         return sorted(constituents["ticker"].unique().tolist())

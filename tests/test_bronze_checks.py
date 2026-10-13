@@ -37,11 +37,11 @@ def test_check_price_bronze_passes_on_clean_data():
 
 def test_check_price_bronze_tolerates_one_isolated_violation_at_scale():
     """
-    Regression test for the exact real failure: a single physically-
-    impossible row (HUBB, 2021-05-05, low > open — but still < high and
-    < close, so only that one check is violated, not several at once) in
-    ~950K real yfinance rows previously failed the entire bronze quality
-    gate and blocked the whole DAG. One bad print out of hundreds of
+    Regression test for a real data case: a single physically-impossible
+    row (HUBB, 2021-05-05, low > open — but still < high and < close, so
+    only that one check is violated, not several at once) in ~950K real
+    yfinance rows must not fail the entire bronze quality gate and block
+    the whole DAG. One bad print out of hundreds of
     thousands of rows is expected vendor noise, not a pipeline defect —
     this must still report the violation (so it isn't silently lost) but
     not fail the check.
@@ -49,8 +49,7 @@ def test_check_price_bronze_tolerates_one_isolated_violation_at_scale():
     n=20,000 here, not a smaller number: at 99.99% tolerance, one
     violation is only tolerated once row count is large enough that
     1/n <= 0.0001 — a smaller fixture would make even one real violation
-    exceed the tolerance and this test would (correctly) still fail,
-    which is exactly what the first version of this test did wrong.
+    exceed the tolerance and this test would (correctly) still fail.
     """
     df = _clean_prices(n=20_000)
     row = 500

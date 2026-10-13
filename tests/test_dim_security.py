@@ -94,9 +94,9 @@ def test_ticker_dropped_from_universe_closes_its_row_with_no_replacement(pg_conn
 
 
 def test_build_dim_security_raises_clearly_on_empty_constituents(pg_conn):
-    """Regression test: an empty constituents frame previously produced a
-    confusing pandas KeyError deep inside merge() rather than a clear
-    error naming the actual problem."""
+    """Regression test: an empty constituents frame must raise a clear
+    error naming the actual problem, not a confusing pandas KeyError deep
+    inside merge()."""
     import pytest
 
     with pytest.raises(ValueError, match="constituents is empty"):
