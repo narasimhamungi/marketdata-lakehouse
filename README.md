@@ -202,7 +202,9 @@ correct wiring, not new logic.
 Uses Airflow's own `data_interval_start` for every date argument, never
 `date.today()`: a run that crosses midnight would otherwise read and write
 partitions for two different dates. Airflow's scheduling model exists to
-prevent exactly this class of bug.
+prevent exactly this class of bug. The fetch itself also ends at the
+partition's own date, so a late or repeated run for a date stores the same
+bars as an on-time one rather than everything published since.
 
 **Start it:**
 ```powershell

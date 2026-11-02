@@ -115,3 +115,19 @@ def test_ingest_fred_series_records_failed_series(monkeypatch, tmp_path):
     failed_file = tmp_path / "fred_series" / "ingest_date=2026-09-07" / "_failed_series.txt"
     assert failed_file.exists()
     assert set(failed_file.read_text().splitlines()) == {"DGS10", "BADSERIES"}
+
+
+def test_partition_never_fetches_past_its_own_date(monkeypatch, tmp_path):
+    """A partition's fetch ends at its own ingest_date (observation_end is inclusive)."""
+    seen = []
+    monkeypatch.setattr("src.ingest.fred_source.BRONZE_DIR", tmp_path)
+    monkeypatch.setattr(
+        "src.ingest.fred_source._download_series",
+        lambda series_id, start, end: seen.append(end) or pd.DataFrame(
+            {"date": pd.to_datetime(["2024-03-01"]), "series_id": [series_id], "value": [4.25]}
+        ),
+    )
+
+    f.ingest_fred_series(["DGS10"], ingest_date=date(2024, 3, 1))
+
+    assert seen == [date(2024, 3, 1)]

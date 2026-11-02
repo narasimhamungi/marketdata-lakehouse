@@ -344,3 +344,29 @@ def test_throttle_prunes_timestamps_older_than_an_hour():
     # unnecessary waits even after real time has clearly moved on.
     assert len(t._request_timestamps) == 1
     assert sleep_calls == []
+
+
+def test_partition_never_fetches_past_its_own_date(monkeypatch, tmp_path):
+    """
+    A partition's fetch ends at its own ingest_date (Tiingo's endDate is
+    inclusive), however late the run executes. Before, a late run for
+    2026-10-27 also stored bars for 2026-10-28 and 2026-10-29.
+    """
+    seen = []
+    monkeypatch.setattr("src.ingest.tiingo_source.BRONZE_DIR", tmp_path)
+
+    def fake_download(ticker, start, end):
+        seen.append(end)
+        return pd.DataFrame(
+            {
+                "date": pd.to_datetime(["2024-03-01"]),
+                "open": [1.0], "high": [1.0], "low": [1.0], "close": [1.0],
+                "adj_close": [1.0], "volume": [100], "ticker": [ticker],
+            }
+        )
+
+    monkeypatch.setattr("src.ingest.tiingo_source._download_one", fake_download)
+
+    t.ingest_tiingo_batch(["AAPL"], ingest_date=date(2024, 3, 1))
+
+    assert seen == [date(2024, 3, 1)]

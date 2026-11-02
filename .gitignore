@@ -9,3 +9,6 @@ htmlcov/
 .env
 *.egg-info/
 .DS_Store
+
+# lakehouse-governance writes its gated copy here; it is regenerated, not source
+data_governed/

@@ -93,8 +93,10 @@ def ingest_fred_series(
     and return the concatenated frame.
     """
     series_ids = series_ids or list(FRED_SERIES.keys())
-    end = end or date.today()
     ingest_date = ingest_date or date.today()
+    # A partition holds observations dated on or before its own ingest_date,
+    # however late the run executes (FRED's observation_end is inclusive).
+    end = end or ingest_date
     out_dir = BRONZE_DIR / "fred_series" / f"ingest_date={ingest_date.isoformat()}"
     out_dir.mkdir(parents=True, exist_ok=True)
 

@@ -17,7 +17,7 @@ follow directly from that:
 from __future__ import annotations
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import pandas as pd
 import yfinance as yf
@@ -110,8 +110,13 @@ def ingest_yfinance_batch(
     one bad ticker or a transient error forces a full-batch retry; too small
     and we make far more HTTP round trips than necessary.
     """
-    end = end or date.today()
     ingest_date = ingest_date or date.today()
+    # A partition holds bars dated on or before its own ingest_date, however
+    # late the run executes, so re-running a date reproduces it instead of
+    # picking up whatever traded since. yfinance's `end` is exclusive, hence
+    # the extra day; capping it at today keeps a same-day run off today's
+    # bar, which is still moving while the market is open.
+    end = end or min(ingest_date + timedelta(days=1), date.today())
     out_dir = BRONZE_DIR / "yfinance_prices" / f"ingest_date={ingest_date.isoformat()}"
     out_dir.mkdir(parents=True, exist_ok=True)
 

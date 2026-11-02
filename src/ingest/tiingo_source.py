@@ -241,8 +241,11 @@ def ingest_tiingo_batch(
     quota on tickers that already succeeded. Pass force=True to re-fetch
     everything regardless.
     """
-    end = end or date.today()
     ingest_date = ingest_date or date.today()
+    # A partition holds bars dated on or before its own ingest_date, however
+    # late the run executes (Tiingo's endDate is inclusive). Without this, a
+    # run for an earlier date also stored every bar published since.
+    end = end or ingest_date
     out_dir = BRONZE_DIR / "tiingo_prices" / f"ingest_date={ingest_date.isoformat()}"
     out_dir.mkdir(parents=True, exist_ok=True)
 

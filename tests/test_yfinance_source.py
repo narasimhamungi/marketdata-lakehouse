@@ -112,3 +112,24 @@ def test_ingest_yfinance_batch_records_failed_tickers_for_tiingo_fallback(monkey
     failed_file = tmp_path / "yfinance_prices" / "ingest_date=2026-09-06" / "_failed_tickers.txt"
     assert failed_file.exists()
     assert set(failed_file.read_text().splitlines()) == set(tickers)
+
+
+def test_partition_never_fetches_past_its_own_date(monkeypatch, tmp_path):
+    """
+    Regression test for the 2026-10-27 partition: written two days late, it
+    also held the 2026-10-28 bars, which lakehouse-governance's gate then
+    quarantined as future-dated. The fetch now ends at the partition's own
+    date (yfinance's `end` is exclusive, so one day later), and a same-day
+    run still stops at yesterday rather than taking today's moving bar.
+    """
+    seen = []
+    monkeypatch.setattr("src.ingest.yfinance_source.BRONZE_DIR", tmp_path)
+    monkeypatch.setattr(
+        "src.ingest.yfinance_source._download_batch",
+        lambda batch, start, end: seen.append(end) or _fake_multiticker_frame(batch),
+    )
+
+    y.ingest_yfinance_batch(["AAPL"], ingest_date=date(2024, 3, 1))
+    y.ingest_yfinance_batch(["AAPL"], ingest_date=date.today())
+
+    assert seen == [date(2024, 3, 2), date.today()]
