@@ -53,7 +53,7 @@ runs are dated in `outputs/`.
         account for 1,261 of them; each flagged window ends just before a
         large corporate action (see the report's investigation notes).
         This run is the reference that
-        [databricks-lakehouse-lab](https://github.com/narasimhamungi/databricks-lakehouse-lab)
+        [databricks-lakehouse](https://github.com/narasimhamungi/databricks-lakehouse)
         reproduces on Databricks: same compared, flagged and coverage-gap counts.
 - Gold dimensional model (Postgres), see "Gold layer" below
 - Airflow orchestration, see "Orchestration (Airflow)" below
